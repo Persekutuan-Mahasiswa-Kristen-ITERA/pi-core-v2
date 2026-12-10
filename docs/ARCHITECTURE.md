@@ -207,7 +207,7 @@ Google is only ever talked to by PI-CORE, so there is one OAuth client and one r
 5. The app still does its own authorisation (pmk-form: `form.admin_members` + active PI-CORE member).
 
 - Allowed apps are a fixed list in `src/lib/google-handoff.ts` (`form` → `https://form.pmkitera.web.id/auth/google/finish`).
-  Adding an app = one line there plus the two routes in the app (copy pmk-form's `app/auth/google/`).
+  Adding an app: `.claude/skills/pi-core-sso/SKILL.md` (finish URL + display name there, two routes in the app).
 - `GOOGLE_HANDOFF_DEV_APPS` replaces the list for local tests; ignored when `NODE_ENV=production`.
 
 ### D-15 "BPH" = all pengurus; the top group is the Kesekjenan (2026-11-17, owner)
@@ -257,6 +257,35 @@ Other PMK apps do not keep their own admin lists; PI-CORE decides who gets which
 - ARK, PI-LYNK and the website are in the Google handoff list (D-14):
   `https://{ark,s,www}.pmkitera.web.id/auth/google/finish`.
 
+### D-17 Single sign-on for other PMK apps (2026-12-10, owner)
+
+Other PMK apps send their sign-in to PI-CORE and get the member back, already signed in, whichever way they log
+in to PI-CORE (password or Google). It generalises D-14: same app list, same `handoff` value, same fixed finish
+URL, same one-time token redeemed by the app with `verifyOtp` on its own domain. Still no shared cookies.
+
+1. The app's start route makes a random `handoff`, keeps it in its own httpOnly cookie, and sends the browser to
+   `core…/sso?app=<id>&handoff=<value>`. Unknown apps and malformed values get a 404.
+2. Not signed in to PI-CORE → the proxy sends the visitor to `/login?next=/sso?…`; the login page says which app
+   is waiting ("Masuk untuk melanjutkan ke …"). Password and Google sign-in both come back to `/sso`.
+   Temporary password → `/change-password?next=/sso?…` first. Deactivated → the app's finish URL with
+   `error=inactive`.
+3. Signed in → **no click** (owner decision): `/sso` renders a form that posts itself once to `/sso/continue`,
+   which re-checks the session, mints the token for the Auth user behind the session (`src/lib/sso.ts`), and
+   answers `303` to `<finish URL>?handoff=…&token_hash=…&type=magiclink`.
+4. The app checks `handoff` against its cookie, redeems the token, then does its own authorisation
+   (`public.my_app_roles('<app>')`, D-16).
+
+- **Minting only happens in the POST.** Supabase keeps one magic-link token per user, so every mint voids the
+  previous one, and Next.js renders a page more than once around a sign-in (the login action's refresh,
+  `router.replace`, Google's redirect). A token minted while rendering `/sso` reached the app already dead in
+  about 1 run out of 3; the E2E suite (`e2e/sso.spec.ts`, which redeems the token) now repeats clean.
+- Apps that can use it: those whose Auth is PI-CORE's Supabase project (the token is a Supabase token). A service
+  on another identity system would need PI-CORE as an OAuth/OIDC provider (Supabase OAuth server,
+  `[auth.oauth_server]`, off): not built.
+- No single logout: leaving an app does not end the PI-CORE session, and the next "Masuk lewat PI-CORE" signs the
+  same person in again without a prompt. To switch accounts, log out of PI-CORE.
+- Adding an app, and the code an app needs: `.claude/skills/pi-core-sso/SKILL.md`.
+
 ## Audit log
 
 `audit_log` gets one row per INSERT/UPDATE/DELETE on members, org_units, roles, positions, position_roles, periods,
@@ -270,4 +299,4 @@ the Supabase dashboard).
 - Logo is a bundled asset (`public/brand/pmk-logo.png`); Settings edits only the organization name.
 - Password change via the admin API does not revoke the member's other sessions.
 - The member picker in the assignment form lists every active member in one native select; past a few hundred members it needs search-as-you-type.
-- Reports, Events, notifications: not built (out of scope). Integrations: D-16 (app access). Google sign-in: D-13 (existing accounts only), D-14 (other apps).
+- Reports, Events, notifications: not built (out of scope). Integrations: D-16 (app access). Google sign-in: D-13 (existing accounts only), D-14 (other apps). Single sign-on for other apps: D-17 (no single logout).

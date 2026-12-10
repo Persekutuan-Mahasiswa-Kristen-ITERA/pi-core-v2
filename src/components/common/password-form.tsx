@@ -7,7 +7,16 @@ import { Field, FormMessage, SubmitButton, fieldClass } from "@/components/commo
 import { useDict, useTranslateMessage } from "@/lib/i18n/client";
 import { initialActionState } from "@/lib/action-result";
 
-export function PasswordForm({ currentLabel, submitLabel }: { currentLabel?: string; submitLabel?: string }) {
+export function PasswordForm({
+  currentLabel,
+  submitLabel,
+  next,
+}: {
+  currentLabel?: string;
+  submitLabel?: string;
+  /** Forced change only: where to go afterwards (e.g. back to /sso for another app, D-17). */
+  next?: string;
+}) {
   const [state, formAction] = useActionState(changeOwnPassword, initialActionState);
   const formRef = useRef<HTMLFormElement>(null);
   const d = useDict();
@@ -24,6 +33,7 @@ export function PasswordForm({ currentLabel, submitLabel }: { currentLabel?: str
   return (
     <form ref={formRef} action={formAction} className="space-y-4" noValidate>
       <FormMessage state={state} />
+      {next ? <input type="hidden" name="next" value={next} /> : null}
       <Field name="currentPassword" label={currentLabel ?? d.password.current} errors={errors?.currentPassword}>
         {(a) => <input {...a} type="password" autoComplete="current-password" className={fieldClass} required />}
       </Field>

@@ -6,15 +6,19 @@ import { getI18n } from "@/lib/i18n/server";
 import { PasswordForm } from "@/components/common/password-form";
 import { LanguageSwitch } from "@/components/common/language-switch";
 import { signOut } from "@/app/actions/auth";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { d } = await getI18n();
   return { title: d.changePassword.title };
 }
 
-export default async function ChangePasswordPage() {
+export default async function ChangePasswordPage({ searchParams }: PageProps<"/change-password">) {
+  const params = await searchParams;
+  // Set by /sso (D-17), so a member on a temporary password still ends up back in the app that asked.
+  const next = safeRedirectPath(typeof params.next === "string" ? params.next : null);
   const member = await requireMember({ allowPendingPasswordChange: true });
-  if (!member.mustChangePassword) redirect("/profile");
+  if (!member.mustChangePassword) redirect(next === "/" ? "/profile" : next);
   const { d } = await getI18n();
 
   return (
@@ -32,7 +36,11 @@ export default async function ChangePasswordPage() {
         {d.changePassword.body}
       </p>
       <div className="pmk-enter-up-card rounded-[20px] border border-pmk-tint-border bg-white p-5 shadow-[var(--pmk-shadow-card)]">
-        <PasswordForm currentLabel={d.changePassword.temporary} submitLabel={d.changePassword.save} />
+        <PasswordForm
+          currentLabel={d.changePassword.temporary}
+          submitLabel={d.changePassword.save}
+          next={next === "/" ? undefined : next}
+        />
       </div>
       <form action={signOut} className="mt-6">
         <button

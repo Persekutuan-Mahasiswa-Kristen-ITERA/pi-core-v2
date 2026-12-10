@@ -488,6 +488,11 @@ export const id: Dict = {
     temporary: "Kata sandi sementara",
     save: "Simpan kata sandi",
   },
+  sso: {
+    title: "Melanjutkan…",
+    redirecting: (app) => `Mengembalikan kamu ke ${app}…`,
+    continue: (app) => `Lanjut ke ${app}`,
+  },
   login: {
     title: "Masuk",
     heading: "Masuk",
@@ -517,5 +522,6 @@ export const id: Dict = {
       "Akun Google ini belum punya akun PI-CORE. Pakai email yang didaftarkan admin PMK ITERA, atau minta admin membuatkan akunmu.",
     googleFailed: "Masuk dengan Google tidak selesai. Coba lagi, atau masuk dengan kata sandi.",
     footer: "Akun dibuat oleh admin PMK ITERA.",
+    ssoContinue: (app) => `Masuk untuk melanjutkan ke ${app}. Setelah itu kamu dikembalikan ke sana.`,
   },
 };
