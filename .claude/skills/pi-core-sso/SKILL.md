@@ -144,10 +144,19 @@ export async function GET(request: NextRequest) {
 kamu tidak aktif. Hubungi admin PMK ITERA.", `notRegistered` = "Akun Google ini belum punya akun PI-CORE.",
 `failed` = "Masuk lewat PI-CORE tidak selesai. Coba lagi."
 
-**Authorisation stays in the app.** A session only proves who the member is. Gate admin pages with
+**Authorisation stays in the app.** A session only proves who signed in. Gate admin pages with
 `supabase.schema("public").rpc("my_app_roles", { p_app: "<id>" })` (returns `text[]`, sorted; an empty array = no
 access) or the app's own rules. `.schema("public")` matters when the client defaults to the app's own schema, as
 pmk-form's does (`db: { schema: "form" }`). Never treat "signed in" as "allowed".
+
+**ITERA guests (D-19).** If a super admin opens the app to an ITERA email domain (Integrations → "Email ITERA"),
+people who are **not members** can sign in too (Google only). They have an Auth user but **no `members` row**, so:
+
+- Read who signed in with `rpc("my_app_identity")` (one row: `kind` `member`|`guest`, `id`, `full_name`,
+  `email`; no row = deactivated member or blocked guest), not with a `members` select.
+- Their roles come from `my_app_roles` as usual; gate on roles, never on "has a session".
+- Never trust `user_metadata` (the user can change it).
+- Guests' ids are `app_guests.id`, members' are `members.id`: keep `kind` with the id if the app stores it.
 
 **Optional, return to the page they wanted**: store a same-origin path (must start with `/`, not `//`) in a second
 httpOnly cookie in the start route and redirect there in the finish route instead of `/dashboard`.
@@ -187,4 +196,5 @@ link to PI-CORE (`${PICORE_URL}/profile`) and log out there.
 | Finish route: handoff mismatch         | Cookie path does not cover `/auth/google/finish`, cookie expired (10 min), `secure` cookie on http localhost, or the user started in another browser/tab profile. |
 | `Email link is invalid or has expired` | Token already redeemed (finish route ran twice, e.g. prefetch of the finish URL), or a newer token was minted for the same member before this one was redeemed.   |
 | Signed in but "no access"              | Session is fine; the member has no app role. A super admin adds a rule on PI-CORE → Integrations → `<app>`.                                                       |
-| `error=inactive`                       | Member is deactivated in PI-CORE.                                                                                                                                 |
+| `error=inactive`                       | Member is deactivated in PI-CORE, or an ITERA guest is blocked (D-19).                                                                                            |
+| ITERA person gets "not registered"     | The app has no enabled email-domain rule matching their email, or they tried the password form (guests can only use Google).                                      |

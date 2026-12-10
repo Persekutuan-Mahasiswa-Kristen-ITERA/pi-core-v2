@@ -6,9 +6,10 @@ import { useDict } from "@/lib/i18n/client";
 
 /**
  * "Log in with Google" (D-13). A plain navigation to /auth/google, which runs the OpenID Connect flow
- * on PI-CORE's own domain and ends in a normal Supabase session. Only for accounts an admin created.
+ * on PI-CORE's own domain and ends in a normal Supabase session. Only for accounts an admin created, except
+ * when an app open to ITERA guests asked (D-19): then any ITERA email goes on to that app.
  */
-export function GoogleButton({ next }: { next: string }) {
+export function GoogleButton({ next, guestsWelcome = false }: { next: string; guestsWelcome?: boolean }) {
   const d = useDict();
   const [pending, setPending] = useState(false);
   const href = next === "/" ? "/auth/google" : `/auth/google?next=${encodeURIComponent(next)}`;
@@ -40,7 +41,9 @@ export function GoogleButton({ next }: { next: string }) {
         )}
         {pending ? d.login.googleRedirecting : d.login.google}
       </a>
-      <p className="mt-2 text-center text-[13px] leading-relaxed text-pmk-muted">{d.login.googleHint}</p>
+      <p className="mt-2 text-center text-[13px] leading-relaxed text-pmk-muted">
+        {guestsWelcome ? d.login.googleHintGuests : d.login.googleHint}
+      </p>
     </div>
   );
 }

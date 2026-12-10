@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { FieldErrors } from "@/lib/action-result";
+import { ITERA_DOMAIN } from "@/lib/email-domain";
 
 /**
  * Input schemas. Every Server Action parses its FormData with one of these; nothing submitted
@@ -61,15 +62,33 @@ export const roleSchema = z.object({
 });
 export type RoleInput = z.infer<typeof roleSchema>;
 
-/** App access rule (D-16). One subject per rule; the form sends only the visible picker as subjectId. */
-export const ACCESS_SUBJECT_TYPES = ["member", "role", "position", "org_unit"] as const;
-export const accessRuleSchema = z.object({
-  appRoleKey: z.string().regex(/^[a-z][a-z0-9_]{1,30}$/, "Choose an app role."),
-  subjectType: z.enum(ACCESS_SUBJECT_TYPES, "Choose who gets access."),
-  subjectId: z.uuid("Choose who gets access."),
-  includeChildUnits: checkbox,
-  note: optionalText(z.string().max(280, "Use at most 280 characters.")),
-});
+/**
+ * App access rule (D-16). One subject per rule; the form sends only the visible picker as subjectId, or
+ * the domain as emailDomain for an ITERA email-domain rule (D-19).
+ */
+export const ACCESS_SUBJECT_TYPES = ["member", "role", "position", "org_unit", "email_domain"] as const;
+export const accessRuleSchema = z
+  .object({
+    appRoleKey: z.string().regex(/^[a-z][a-z0-9_]{1,30}$/, "Choose an app role."),
+    subjectType: z.enum(ACCESS_SUBJECT_TYPES, "Choose who gets access."),
+    subjectId: z.string(),
+    // "@IF.itera.ac.id " → "if.itera.ac.id"
+    emailDomain: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .transform((v) => v.replace(/^@/, "")),
+    includeChildUnits: checkbox,
+    note: optionalText(z.string().max(280, "Use at most 280 characters.")),
+  })
+  .superRefine((v, ctx) => {
+    if (v.subjectType === "email_domain") {
+      if (!ITERA_DOMAIN.test(v.emailDomain))
+        ctx.addIssue({ code: "custom", path: ["emailDomain"], message: "Use itera.ac.id or one of its subdomains." });
+    } else if (!z.uuid().safeParse(v.subjectId).success) {
+      ctx.addIssue({ code: "custom", path: ["subjectId"], message: "Choose who gets access." });
+    }
+  });
 export type AccessRuleInput = z.infer<typeof accessRuleSchema>;
 
 export const ORG_UNIT_TYPES = ["organization", "bph", "department", "bureau", "division"] as const;

@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "app_access_rules": {
                   Row: {
-                    "app_key": string,"app_role_key": string,"created_at": string,"created_by": string | null,"id": string,"include_child_units": boolean,"is_enabled": boolean,"member_id": string | null,"note": string | null,"org_unit_id": string | null,"position_id": string | null,"role_id": string | null,"subject_type": string,"updated_at": string,"updated_by": string | null
+                    "app_key": string,"app_role_key": string,"created_at": string,"created_by": string | null,"email_domain": string | null,"id": string,"include_child_units": boolean,"is_enabled": boolean,"member_id": string | null,"note": string | null,"org_unit_id": string | null,"position_id": string | null,"role_id": string | null,"subject_type": string,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "app_key": string,"app_role_key": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"include_child_units"?: boolean,"is_enabled"?: boolean,"member_id"?: string | null,"note"?: string | null,"org_unit_id"?: string | null,"position_id"?: string | null,"role_id"?: string | null,"subject_type": string,"updated_at"?: string,"updated_by"?: string | null
+                    "app_key": string,"app_role_key": string,"created_at"?: string,"created_by"?: string | null,"email_domain"?: string | null,"id"?: string,"include_child_units"?: boolean,"is_enabled"?: boolean,"member_id"?: string | null,"note"?: string | null,"org_unit_id"?: string | null,"position_id"?: string | null,"role_id"?: string | null,"subject_type": string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "app_key"?: string,"app_role_key"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"include_child_units"?: boolean,"is_enabled"?: boolean,"member_id"?: string | null,"note"?: string | null,"org_unit_id"?: string | null,"position_id"?: string | null,"role_id"?: string | null,"subject_type"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "app_key"?: string,"app_role_key"?: string,"created_at"?: string,"created_by"?: string | null,"email_domain"?: string | null,"id"?: string,"include_child_units"?: boolean,"is_enabled"?: boolean,"member_id"?: string | null,"note"?: string | null,"org_unit_id"?: string | null,"position_id"?: string | null,"role_id"?: string | null,"subject_type"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -71,6 +71,26 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "roles"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"app_guests": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"email": string,"first_app_key": string | null,"full_name": string | null,"id": string,"is_blocked": boolean,"last_sign_in_at": string | null,"updated_at": string,"updated_by": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"email": string,"first_app_key"?: string | null,"full_name"?: string | null,"id"?: string,"is_blocked"?: boolean,"last_sign_in_at"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"email"?: string,"first_app_key"?: string | null,"full_name"?: string | null,"id"?: string,"is_blocked"?: boolean,"last_sign_in_at"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "app_guests_first_app_key_fkey"
+      columns: ["first_app_key"]
+isOneToOne: false
+      referencedRelation: "apps"
+      referencedColumns: ["key"]
     }
                   ]
                 },"app_roles": {
@@ -317,8 +337,18 @@ isOneToOne: false
               "app_role_key": string,"email": string,"full_name": string,"member_id": string,"never_signed_in": boolean
             }[]
                            },
+"app_guest_holders":
+{ Args: { "p_app": string }; Returns: {
+              "app_role_keys": (string)[],"email": string,"full_name": string,"guest_id": string,"is_blocked": boolean,"last_sign_in_at": string
+            }[]
+                           },
 "current_access":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"my_app_identity":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "email": string,"full_name": string,"id": string,"kind": string
+            }[]
                            },
 "my_app_roles":
 { Args: { "p_app": string }; Returns: (string)[]

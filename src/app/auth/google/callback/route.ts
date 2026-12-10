@@ -7,9 +7,10 @@ import {
   decodeAttempt,
   exchangeCode,
   stateMatches,
-  verifiedEmail,
+  verifiedIdentity,
 } from "@/lib/google-oauth";
-import { handoffTarget, handoffUrl, type HandoffError } from "@/lib/google-handoff";
+import { handoffTarget, handoffUrl, ssoRequest, type HandoffError } from "@/lib/google-handoff";
+import { signInGuest } from "@/lib/guests";
 import { generateTemporaryPassword } from "@/lib/password";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -27,6 +28,10 @@ import { createClient } from "@/lib/supabase/server";
  *
  * When another app started the sign-in (D-14), steps 1-3 and 5 are the same, but no PI-CORE session is made:
  * the one-time token goes back to that app (with its handoff value) and the app redeems it on its own domain.
+ *
+ * ITERA guests (D-19): when another app asked (D-14, or D-17 through the login page) and the email has no
+ * member row, an app with a matching email-domain rule gets a guest token instead of "not registered".
+ * Guests never get a PI-CORE session.
  */
 export async function GET(request: NextRequest) {
   const url = request.nextUrl;
@@ -57,9 +62,10 @@ export async function GET(request: NextRequest) {
   if (url.searchParams.get("error") || !code) return fail("failed");
 
   let email: string;
+  let name: string | null;
   try {
     const idToken = await exchangeCode(code, attempt.verifier, `${url.origin}/auth/google/callback`);
-    email = await verifiedEmail(idToken, attempt.nonce);
+    ({ email, name } = await verifiedIdentity(idToken, attempt.nonce));
   } catch (error) {
     console.error("Google sign-in: token check failed", error instanceof Error ? error.message : error);
     return fail("failed");
@@ -72,6 +78,17 @@ export async function GET(request: NextRequest) {
     .eq("email", email)
     .maybeSingle();
 
+  if (!member) {
+    // The app that asked: D-14 (attempt.app) or single sign-on through the login page (next = /sso?…).
+    const forApp =
+      appTarget && attempt.app && attempt.handoff
+        ? { app: attempt.app, handoff: attempt.handoff, target: appTarget }
+        : ssoRequest(attempt.next);
+    if (forApp) {
+      const guest = await signInGuest(admin, { app: forApp.app, email, fullName: name });
+      if (guest) return finish(handoffUrl(forApp.target, forApp.handoff, guest));
+    }
+  }
   if (!member || !member.user_id) return fail("notRegistered");
   // Google has proved this person owns the email, so telling them the account is inactive leaks nothing.
   if (!member.is_active) return fail("inactive");

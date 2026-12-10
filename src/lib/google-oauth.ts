@@ -141,16 +141,26 @@ let jwksUrl = "";
 
 /**
  * Verifies the ID token's signature (Google's published keys), issuer, audience, expiry and nonce,
- * and returns the verified email. Throws on anything else, including an unverified email.
+ * and returns the verified email (and the Google profile name, used only for ITERA guests, D-19).
+ * Throws on anything else, including an unverified email.
  */
-export async function verifiedEmail(idToken: string, nonce: string): Promise<string> {
+export async function verifiedIdentity(
+  idToken: string,
+  nonce: string,
+): Promise<{ email: string; name: string | null }> {
   const e = endpoints();
   if (!jwks || jwksUrl !== e.jwks) {
     jwks = createRemoteJWKSet(new URL(e.jwks));
     jwksUrl = e.jwks;
   }
   const { payload } = await jwtVerify(idToken, jwks, { issuer: e.issuers, audience: clientId() });
-  return emailFromClaims(payload, nonce);
+  return { email: emailFromClaims(payload, nonce), name: nameFromClaims(payload) };
+}
+
+/** Google's display name, if any (trimmed, at most 120 characters). */
+export function nameFromClaims(payload: Record<string, unknown>): string | null {
+  const name = typeof payload.name === "string" ? payload.name.trim().slice(0, 120) : "";
+  return name || null;
 }
 
 /** Claim checks after the signature is verified (pure, unit tested). */

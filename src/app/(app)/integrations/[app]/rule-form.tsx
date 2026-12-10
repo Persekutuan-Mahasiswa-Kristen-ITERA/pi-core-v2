@@ -30,6 +30,7 @@ export function RuleForm({ action, appRoles, options }: Props) {
     role: t.chooseRole,
     position: t.choosePosition,
     org_unit: t.chooseUnit,
+    email_domain: "",
   };
 
   return (
@@ -72,20 +73,36 @@ export function RuleForm({ action, appRoles, options }: Props) {
         </div>
       </fieldset>
 
-      <Field name="subjectId" label={t.subjectType[subjectType]} errors={errors?.subjectId}>
-        {(a) => (
-          <select {...a} key={subjectType} className={fieldClass} required defaultValue="">
-            <option value="" disabled>
-              {choose[subjectType]}
-            </option>
-            {options[subjectType].map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.label}
+      {subjectType === "email_domain" ? (
+        <Field name="emailDomain" label={t.emailDomain} errors={errors?.emailDomain} hint={t.emailDomainHint}>
+          {(a) => (
+            <input
+              {...a}
+              className={fieldClass}
+              required
+              defaultValue="itera.ac.id"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={120}
+            />
+          )}
+        </Field>
+      ) : (
+        <Field name="subjectId" label={t.subjectType[subjectType]} errors={errors?.subjectId}>
+          {(a) => (
+            <select {...a} key={subjectType} className={fieldClass} required defaultValue="">
+              <option value="" disabled>
+                {choose[subjectType]}
               </option>
-            ))}
-          </select>
-        )}
-      </Field>
+              {options[subjectType].map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
 
       {subjectType === "org_unit" ? (
         <label className={choiceCardClass}>

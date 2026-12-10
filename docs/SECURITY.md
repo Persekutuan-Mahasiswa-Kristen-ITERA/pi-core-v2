@@ -37,6 +37,12 @@ A member whose `must_change_password` is true can only reach `/change-password` 
 
 UI hiding is never the only check: every admin rule above exists in RLS and is covered by `tests/integration`.
 
+**ITERA guests (D-19)** are Auth users without a members row, made by the Google callback for an app with a
+matching email-domain rule. They have no password, never get a PI-CORE session, and match none of the policies
+above (all need an active member); they get only `my_app_roles()` from email-domain rules and their own row from
+`my_app_identity()`. Never authorise on `authenticated` / `auth.uid()` alone, or on `user_metadata` (users can
+edit it), in PI-CORE or in any app sharing this Supabase project. Covered by `tests/integration/app-guests.test.ts`.
+
 ## RLS policies (summary)
 
 | Table          | SELECT                                                | INSERT / UPDATE / DELETE                                                                        |
@@ -50,6 +56,7 @@ UI hiding is never the only check: every admin rule above exists in RLS and is c
 | periods        | admin, active period (any active member), own periods | admin insert/update; no DELETE; `is_active` only via `set_active_period()`                      |
 | org_settings   | any active member                                     | super admin update                                                                              |
 | audit_log      | admin                                                 | none (trigger only)                                                                             |
+| app_guests     | admin                                                 | super admin update (`is_blocked` only); rows written by the server (service role) only (D-19)   |
 | role_overview  | view with `security_invoker`, inherits the above      | –                                                                                               |
 
 Privilege-escalation review: members cannot update their own row (no policy), so `access_level`,

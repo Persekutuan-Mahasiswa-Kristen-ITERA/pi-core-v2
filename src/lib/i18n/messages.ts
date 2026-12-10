@@ -136,6 +136,11 @@ const EXACT_ID: Record<string, string> = {
   "Choose an app role.": "Pilih peran di aplikasi.",
   "Choose who gets access.": "Pilih siapa yang mendapat akses.",
   "Invalid app.": "Aplikasi tidak dikenali.",
+  "Use itera.ac.id or one of its subdomains.": "Pakai itera.ac.id atau salah satu subdomainnya.",
+  // ITERA guests (D-19)
+  "Guest blocked.": "Tamu diblokir.",
+  "Guest unblocked.": "Blokir tamu dibuka.",
+  "Guest not found.": "Tamu tidak ditemukan.",
   // auth.ts, members/structure/password actions
   "Change your temporary password first.": "Ganti dulu kata sandi sementaramu.",
   "Only a super admin can do that.": "Hanya super admin yang bisa melakukannya.",

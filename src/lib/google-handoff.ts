@@ -75,13 +75,21 @@ export function ssoPath(app: string, handoff: string): string {
   return `/sso?${new URLSearchParams({ app, handoff }).toString()}`;
 }
 
-/** When a login page's `next` is a valid single sign-on request: the app's display name. */
-export function ssoAppName(next: string): string | null {
+/** When a path is a valid single sign-on request (`/sso?app=…&handoff=…`): the app, its handoff and finish URL. */
+export function ssoRequest(next: string): { app: string; handoff: string; target: string } | null {
   const url = new URL(next, "http://pi-core.invalid");
   if (url.pathname !== "/sso") return null;
   const app = url.searchParams.get("app");
-  if (!handoffTarget(app) || !validHandoff(url.searchParams.get("handoff"))) return null;
-  return handoffAppName(app!);
+  const handoff = url.searchParams.get("handoff");
+  const target = handoffTarget(app);
+  if (!app || !target || !validHandoff(handoff)) return null;
+  return { app, handoff, target };
+}
+
+/** When a login page's `next` is a valid single sign-on request: the app's display name. */
+export function ssoAppName(next: string): string | null {
+  const request = ssoRequest(next);
+  return request ? handoffAppName(request.app) : null;
 }
 
 /** The app's display name (the id for an app without one, e.g. in the local dev list). */

@@ -6,6 +6,7 @@ import { requireAdminPage } from "@/lib/auth";
 import { getI18n } from "@/lib/i18n/server";
 import { getAppAccess, listOrgUnits, listPositions, listRolesForPicker } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
 import { ConfirmAction } from "@/components/common/confirm-action";
 import { FormCard, InfoBanner } from "@/components/common/form-controls";
 import { EmptyState, ForbiddenState } from "@/components/common/states";
@@ -19,7 +20,7 @@ import {
   Tag,
   actionClass,
 } from "@/components/common/surfaces";
-import { createAccessRule, deleteAccessRule, setAccessRuleEnabled } from "../actions";
+import { createAccessRule, deleteAccessRule, setAccessRuleEnabled, setGuestBlocked } from "../actions";
 import { RuleForm } from "./rule-form";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -44,10 +45,11 @@ export default async function AppAccessPage({ params }: PageProps<"/integrations
   if (!allowed) return <ForbiddenState />;
   const appKey = (await params).app;
   if (!/^[a-z][a-z0-9_]{1,30}$/.test(appKey)) notFound();
-  const [access, { d }] = await Promise.all([getAppAccess(appKey), getI18n()]);
+  const [access, { d, date }] = await Promise.all([getAppAccess(appKey), getI18n()]);
   if (!access) notFound();
   const t = d.integrations;
-  const { app, roles, rules, holders, pending } = access;
+  const { app, roles, rules, holders, pending, guests } = access;
+  const acceptsGuests = rules.some((r) => r.isEnabled && r.subject?.type === "email_domain");
   const roleName = (key: string) => roles.find((r) => r.key === key)?.name ?? key;
 
   const options = isSuperAdmin
@@ -59,6 +61,7 @@ export default async function AppAccessPage({ params }: PageProps<"/integrations
           org_unit: units
             .filter((u) => u.type !== "organization")
             .map((u) => ({ id: u.id, label: `${"  ".repeat(Math.max(u.depth - 1, 0))}${u.name}` })),
+          email_domain: [], // typed, not picked
         }),
       )
     : null;
@@ -112,6 +115,9 @@ export default async function AppAccessPage({ params }: PageProps<"/integrations
                             ) : null}
                             {rule.subject?.type === "org_unit" && rule.subject.includeChildUnits ? (
                               <span className="text-[13px] text-pmk-muted">{t.withChildUnits}</span>
+                            ) : null}
+                            {rule.subject?.type === "email_domain" ? (
+                              <span className="text-[13px] text-pmk-muted">{t.withSubdomains}</span>
                             ) : null}
                             {rule.isEnabled ? null : <Tag tone="negative">{t.disabled}</Tag>}
                           </span>
@@ -225,6 +231,62 @@ export default async function AppAccessPage({ params }: PageProps<"/integrations
                   </li>
                 ))}
               </RowList>
+            </div>
+          ) : null}
+
+          {acceptsGuests || guests.length > 0 ? (
+            <div className="mt-8">
+              <SectionHeader id="guests" title={t.guestsTitle} meta={t.guestsMeta(guests.length)} />
+              <p className="-mt-1 mb-3 px-1 text-[13px] text-pmk-muted">{t.guestsBody}</p>
+              {guests.length === 0 ? (
+                <Panel className="text-sm text-pmk-muted">{t.noGuests}</Panel>
+              ) : (
+                <RowList>
+                  {guests.map((g) => (
+                    <li key={g.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+                      <Avatar name={g.fullName ?? g.email} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={cn(
+                              "truncate text-[15px] font-bold",
+                              g.isBlocked ? "text-pmk-muted line-through" : "text-pmk-ink",
+                            )}
+                          >
+                            {g.fullName ?? g.email}
+                          </span>
+                          {g.isBlocked ? <Tag tone="negative">{t.blocked}</Tag> : null}
+                        </span>
+                        <span className="block truncate text-[13px] text-pmk-muted">{g.email}</span>
+                        <span className="block truncate text-[13px] text-pmk-muted">
+                          {g.lastSignInAt ? t.guestLastSignIn(date.format(new Date(g.lastSignInAt))) : t.guestNeverSignedIn}
+                        </span>
+                      </span>
+                      <span className="flex basis-full flex-wrap items-center justify-end gap-2">
+                        {g.appRoleKeys.map((k) => (
+                          <Tag key={k} tone="gold">
+                            <span className="truncate">{roleName(k)}</span>
+                          </Tag>
+                        ))}
+                        {isSuperAdmin ? (
+                          <ConfirmAction
+                            action={setGuestBlocked.bind(null, g.id, !g.isBlocked)}
+                            title={g.isBlocked ? t.unblockTitle : t.blockTitle}
+                            description={g.isBlocked ? t.unblockBody : t.blockBody}
+                            confirmLabel={g.isBlocked ? t.unblock : t.block}
+                            destructive={!g.isBlocked}
+                          >
+                            <button type="button" className={actionClass("secondary", "h-9 px-3 text-[13px]")}>
+                              {g.isBlocked ? <ReactivateIcon aria-hidden /> : <DeactivateIcon aria-hidden />}
+                              {g.isBlocked ? t.unblock : t.block}
+                            </button>
+                          </ConfirmAction>
+                        ) : null}
+                      </span>
+                    </li>
+                  ))}
+                </RowList>
+              )}
             </div>
           ) : null}
         </section>
