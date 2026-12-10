@@ -6,7 +6,8 @@ Chrome → Install app). PI-NEXUS will consume this data later; PI-LYNK, PI-INGR
 separate apps and are not touched by this repo.
 
 Docs: [Architecture & decisions](docs/ARCHITECTURE.md) · [Operations log](docs/OPERATIONS.md) · [Security & permission matrix](docs/SECURITY.md) ·
-[PWA](docs/PWA.md) · [Design notes](docs/DESIGN-NOTES.md)
+[PWA](docs/PWA.md) · [Design notes](docs/DESIGN-NOTES.md) ·
+[Single sign-on for other apps](.claude/skills/pi-core-sso/SKILL.md)
 
 ## Requirements
 

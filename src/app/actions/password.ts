@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import type { ActionResult } from "@/lib/action-result";
 import { getSessionState } from "@/lib/auth";
 import { createAdminClient, createStatelessAuthClient } from "@/lib/supabase/admin";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 import { parseForm, passwordChangeSchema } from "@/lib/validation";
 
 /**
@@ -54,7 +55,8 @@ export async function changeOwnPassword(_prev: ActionResult, formData: FormData)
     const { error } = await admin.from("members").update({ must_change_password: false }).eq("id", member.id);
     if (error)
       return { ok: false, message: "Password changed, but the account could not be unlocked. Contact an admin." };
-    redirect("/");
+    const next = formData.get("next");
+    redirect(safeRedirectPath(typeof next === "string" ? next : null));
   }
   return { ok: true, message: "Password changed." };
 }

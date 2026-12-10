@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { handoffTarget, handoffUrl, validHandoff } from "@/lib/google-handoff";
+import { handoffAppName, handoffTarget, handoffUrl, ssoAppName, ssoPath, validHandoff } from "@/lib/google-handoff";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 import { decodeAttempt, encodeAttempt, newAttempt } from "@/lib/google-oauth";
 
 const H = "a".repeat(43);
@@ -63,5 +64,27 @@ describe("attempt cookie with an app", () => {
     expect(decodeAttempt(encodeAttempt(a))).toEqual(a);
     const half = Buffer.from(JSON.stringify({ ...a, handoff: undefined })).toString("base64url");
     expect(decodeAttempt(half)).toBeNull();
+  });
+});
+
+describe("single sign-on paths (D-17)", () => {
+  it("builds /sso and survives the login page's ?next check unchanged", () => {
+    const path = ssoPath("form", H);
+    expect(path).toBe(`/sso?app=form&handoff=${H}`);
+    expect(safeRedirectPath(path)).toBe(path);
+  });
+
+  it("names the app only for a valid request", () => {
+    expect(ssoAppName(ssoPath("ark", H))).toBe("PMK ARK");
+    expect(ssoAppName(ssoPath("lynk", H))).toBe("PI-LYNK");
+    expect(ssoAppName(ssoPath("evil", H))).toBeNull();
+    expect(ssoAppName("/sso?app=form&handoff=short")).toBeNull();
+    expect(ssoAppName(`/members?app=form&handoff=${H}`)).toBeNull();
+    expect(ssoAppName("/")).toBeNull();
+  });
+
+  it("falls back to the id for an app without a display name", () => {
+    expect(handoffAppName("web")).toBe("Website PMK ITERA");
+    expect(handoffAppName("local-test")).toBe("local-test");
   });
 });

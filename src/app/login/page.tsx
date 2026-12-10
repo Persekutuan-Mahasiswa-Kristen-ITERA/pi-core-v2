@@ -7,6 +7,8 @@ import { safeRedirectPath } from "@/lib/safe-redirect";
 import { LanguageSwitch } from "@/components/common/language-switch";
 import { googleConfigured } from "@/lib/google-oauth";
 import { isGoogleLoginError } from "@/lib/google-sign-in";
+import { ssoAppName } from "@/lib/google-handoff";
+import { InfoIcon } from "@/components/icons";
 import { GoogleButton } from "./google-button";
 import { LoginForm } from "./login-form";
 
@@ -24,6 +26,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const state = await getSessionState();
   if (state.status === "member" && reason !== "inactive") redirect(next);
   const { d } = await getI18n();
+  // Another PMK app sent the visitor here to sign in (D-17).
+  const ssoApp = ssoAppName(next);
 
   return (
     <div className="flex min-h-dvh flex-col bg-pmk-cream lg:flex-row">
@@ -55,6 +59,12 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </div>
           <h1 className="text-[26px] font-extrabold tracking-[-0.02em] text-pmk-ink">{d.login.heading}</h1>
           <p className="mb-6 mt-1 text-[15px] text-pmk-muted">{d.login.lead}</p>
+          {ssoApp ? (
+            <p className="mb-5 flex items-start gap-2.5 rounded-2xl border border-pmk-tint-border bg-pmk-tint px-4 py-3 text-sm text-pmk-body">
+              <InfoIcon className="mt-px size-5 shrink-0 text-pmk-muted" aria-hidden />
+              <span>{d.login.ssoContinue(ssoApp)}</span>
+            </p>
+          ) : null}
           <LoginForm next={next} inactive={reason === "inactive"} googleError={googleError} />
           {googleConfigured() ? (
             <>

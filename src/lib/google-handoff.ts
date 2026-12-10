@@ -12,12 +12,23 @@ import "server-only";
  *
  * Only the apps listed here can receive a token. Local tests only: GOOGLE_HANDOFF_DEV_APPS='{"form":"http://…"}'
  * replaces the list; it is ignored when NODE_ENV is "production" (Vercel, previews too).
+ *
+ * The same list, finish URLs and handoff values serve single sign-on (D-17): /sso?app=<id>&handoff=<random>
+ * sends a member who is already signed in to PI-CORE (any way: password or Google) back with a token.
  */
 const APPS: Record<string, string> = {
   form: "https://form.pmkitera.web.id/auth/google/finish",
   ark: "https://ark.pmkitera.web.id/auth/google/finish",
   lynk: "https://s.pmkitera.web.id/auth/google/finish",
   web: "https://www.pmkitera.web.id/auth/google/finish",
+};
+
+/** Names shown on PI-CORE's login page ("log in to continue to …"); same as `public.apps.name`. */
+const APP_NAMES: Record<string, string> = {
+  form: "pmk-form",
+  ark: "PMK ARK",
+  lynk: "PI-LYNK",
+  web: "Website PMK ITERA",
 };
 
 export type HandoffError = "notRegistered" | "inactive" | "failed";
@@ -54,4 +65,23 @@ export function handoffUrl(
     url.searchParams.set("error", result.error);
   }
   return url.toString();
+}
+
+/** PI-CORE's single sign-on path for an app (D-17). */
+export function ssoPath(app: string, handoff: string): string {
+  return `/sso?${new URLSearchParams({ app, handoff }).toString()}`;
+}
+
+/** When a login page's `next` is a valid single sign-on request: the app's display name. */
+export function ssoAppName(next: string): string | null {
+  const url = new URL(next, "http://pi-core.invalid");
+  if (url.pathname !== "/sso") return null;
+  const app = url.searchParams.get("app");
+  if (!handoffTarget(app) || !validHandoff(url.searchParams.get("handoff"))) return null;
+  return handoffAppName(app!);
+}
+
+/** The app's display name (the id for an app without one, e.g. in the local dev list). */
+export function handoffAppName(app: string): string {
+  return Object.hasOwn(APP_NAMES, app) ? APP_NAMES[app] : app;
 }

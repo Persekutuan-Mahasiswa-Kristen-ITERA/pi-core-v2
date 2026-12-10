@@ -489,6 +489,11 @@ export const en = {
     temporary: "Temporary password",
     save: "Save password",
   },
+  sso: {
+    title: "Continuing…",
+    redirecting: (app: string) => `Taking you back to ${app}…`,
+    continue: (app: string) => `Continue to ${app}`,
+  },
   login: {
     title: "Log in",
     heading: "Log in",
@@ -517,6 +522,7 @@ export const en = {
       "This Google account has no PI-CORE login. Use the email your PMK ITERA admin registered, or ask them to create your account.",
     googleFailed: "Google sign-in did not finish. Try again, or log in with your password.",
     footer: "Accounts are created by PMK ITERA admins.",
+    ssoContinue: (app: string) => `Log in to continue to ${app}. You will be taken back there afterwards.`,
   },
 };
 
