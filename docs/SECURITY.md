@@ -33,7 +33,7 @@ A member whose `must_change_password` is true can only reach `/change-password` 
 | Constraints       | Unique email/NIM, unique role name (case-insensitive), unique position per role, one active period, assignment uniqueness, position belongs to role, label format.                                                                 |
 | Server Actions    | `requireAdminAction()` / `requireSuperAdminAction()`, Zod whitelist parsing, self-protection (cannot change own access/deactivate/reset self), super admin targets checked before any Auth admin API call.                         |
 | Pages             | `requireMember()` / `requireAdminPage()`; non-admins get the "Admins only" state.                                                                                                                                                  |
-| proxy.ts          | Session refresh + redirect to `/login` (coarse).                                                                                                                                                                                   |
+| proxy.ts          | Session refresh, sign-out one day after sign-in (D-18), redirect to `/login` (coarse).                                                                                                                                             |
 
 UI hiding is never the only check: every admin rule above exists in RLS and is covered by `tests/integration`.
 

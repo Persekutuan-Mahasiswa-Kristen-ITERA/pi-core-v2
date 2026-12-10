@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { publicEnv } from "@/lib/env";
 import { safeRedirectPath } from "@/lib/safe-redirect";
+import { sessionExpired } from "@/lib/session-age";
 import type { Database } from "./types";
 
 /** Paths reachable without a session. Everything else requires one. */
@@ -36,7 +37,14 @@ export async function updateSession(request: NextRequest) {
   // Do not put code between createServerClient and getClaims(): it validates the JWT and
   // triggers the refresh that keeps the session alive.
   const { data } = await supabase.auth.getClaims();
-  const signedIn = Boolean(data?.claims?.sub);
+  let signedIn = Boolean(data?.claims?.sub);
+
+  // D-18: at most one day from sign-in. Signing out here clears the cookies on this request and the response, so
+  // the page below (and /login) already sees a visitor without a session.
+  if (signedIn && sessionExpired(data?.claims)) {
+    await supabase.auth.signOut({ scope: "local" });
+    signedIn = false;
+  }
 
   if (!signedIn && !isPublic(request.nextUrl.pathname)) {
     const url = request.nextUrl.clone();

@@ -10,11 +10,12 @@ describe("handoffTarget", () => {
     delete process.env.GOOGLE_HANDOFF_DEV_APPS;
   });
 
-  it("knows pmk-form, ARK, PI-LYNK and the website, nothing else", () => {
+  it("knows pmk-form, ARK, PI-LYNK, the website and the presenter, nothing else", () => {
     expect(handoffTarget("form")).toBe("https://form.pmkitera.web.id/auth/google/finish");
     expect(handoffTarget("ark")).toBe("https://ark.pmkitera.web.id/auth/google/finish");
     expect(handoffTarget("lynk")).toBe("https://s.pmkitera.web.id/auth/google/finish");
     expect(handoffTarget("web")).toBe("https://www.pmkitera.web.id/auth/google/finish");
+    expect(handoffTarget("presenter")).toBe("https://presenter-api.pmkitera.web.id/auth/google/finish");
     expect(handoffTarget("evil")).toBeNull();
     expect(handoffTarget("constructor")).toBeNull();
     expect(handoffTarget("__proto__")).toBeNull();
@@ -77,6 +78,7 @@ describe("single sign-on paths (D-17)", () => {
   it("names the app only for a valid request", () => {
     expect(ssoAppName(ssoPath("ark", H))).toBe("PMK ARK");
     expect(ssoAppName(ssoPath("lynk", H))).toBe("PI-LYNK");
+    expect(ssoAppName(ssoPath("presenter", H))).toBe("PMK ITERA Presenter");
     expect(ssoAppName(ssoPath("evil", H))).toBeNull();
     expect(ssoAppName("/sso?app=form&handoff=short")).toBeNull();
     expect(ssoAppName(`/members?app=form&handoff=${H}`)).toBeNull();

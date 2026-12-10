@@ -21,6 +21,8 @@ const APPS: Record<string, string> = {
   ark: "https://ark.pmkitera.web.id/auth/google/finish",
   lynk: "https://s.pmkitera.web.id/auth/google/finish",
   web: "https://www.pmkitera.web.id/auth/google/finish",
+  // The presenter's backend (Go) redeems the token, so the finish URL is on its API host.
+  presenter: "https://presenter-api.pmkitera.web.id/auth/google/finish",
 };
 
 /** Names shown on PI-CORE's login page ("log in to continue to …"); same as `public.apps.name`. */
@@ -29,6 +31,7 @@ const APP_NAMES: Record<string, string> = {
   ark: "PMK ARK",
   lynk: "PI-LYNK",
   web: "Website PMK ITERA",
+  presenter: "PMK ITERA Presenter",
 };
 
 export type HandoffError = "notRegistered" | "inactive" | "failed";
