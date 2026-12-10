@@ -253,6 +253,9 @@ Other PMK apps do not keep their own admin lists; PI-CORE decides who gets which
 - Fourth app (migration `20261118500000_app_form.sql`): **pmk-form** (`form`), role `admin`. pmk-form accepts it
   in addition to its legacy invite list; the migration gave every active invited admin with a PI-CORE account a
   member rule, so nobody lost access.
+- Fifth app (migration `20261210100000_app_presenter.sql`): **PMK ITERA Presenter** (`presenter`), role
+  `operator` (worship orders, songs, media and the projector). No initial rule: the owner gives it on the
+  Integrations page. The presenter has no other sign-in once its single sign-on is live.
 - The app enforces the meaning of its roles (ARK: `admin` includes everything `pengurus` may do).
 - ARK, PI-LYNK and the website are in the Google handoff list (D-14):
   `https://{ark,s,www}.pmkitera.web.id/auth/google/finish`.
@@ -285,6 +288,23 @@ URL, same one-time token redeemed by the app with `verifyOtp` on its own domain.
 - No single logout: leaving an app does not end the PI-CORE session, and the next "Masuk lewat PI-CORE" signs the
   same person in again without a prompt. To switch accounts, log out of PI-CORE.
 - Adding an app, and the code an app needs: `.claude/skills/pi-core-sso/SKILL.md`.
+- **PMK ITERA Presenter** (`presenter`, 2026-12-10) has a Go backend, not Next.js: its finish URL is on the API
+  host (`https://presenter-api.pmkitera.web.id/auth/google/finish`), and it redeems the token and calls
+  `my_app_roles('presenter')` over plain HTTP, then keeps its own one-day session cookie.
+
+### D-18 A PI-CORE session lasts at most one day (2026-12-10, owner)
+
+A member signed in to PI-CORE is signed out one day after signing in, even while the session keeps refreshing,
+and logs in again (password or Google). Applies to every member and to single sign-on: a stale session at `/sso`
+goes through the login page first, then on to the app as usual.
+
+- Enforced in code, in the proxy (`src/lib/supabase/proxy.ts` + `src/lib/session-age.ts`): the sign-in time is the
+  earliest timestamp in the access token's `amr` claim, which a token refresh does not move. Older than 24 hours →
+  `signOut({ scope: "local" })` and the usual redirect to `/login?next=…`. Not the Auth "time-box" setting: that
+  needs a paid plan.
+- A token without a usable `amr` is left alone (age unknown), so a missing claim cannot sign everyone out.
+- Only PI-CORE's own session. A session an app made from an SSO token is the app's, with the app's own lifetime
+  (the presenter: one day; others: as they are).
 
 ## Audit log
 
