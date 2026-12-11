@@ -439,12 +439,13 @@ export type AccessSubject =
   | { type: "member"; id: string; label: string }
   | { type: "role"; id: string; label: string }
   | { type: "position"; id: string; label: string; unitType: string }
-  | { type: "org_unit"; id: string; label: string; includeChildUnits: boolean };
+  | { type: "org_unit"; id: string; label: string; includeChildUnits: boolean }
+  | { type: "email_domain"; id: string; label: string };
 
 /** One app's roles, rules (with readable subjects) and who has access right now. */
 export async function getAppAccess(appKey: string) {
   const supabase = await createClient();
-  const [app, rules, holders] = await Promise.all([
+  const [app, rules, holders, guests] = await Promise.all([
     supabase
       .from("apps")
       .select("key, name, description, url, app_roles(key, name, description, sort_order)")
@@ -453,12 +454,13 @@ export async function getAppAccess(appKey: string) {
     supabase
       .from("app_access_rules")
       .select(
-        "id, app_role_key, subject_type, include_child_units, is_enabled, note, created_at, " +
+        "id, app_role_key, subject_type, email_domain, include_child_units, is_enabled, note, created_at, " +
           "members(id, full_name), roles(id, name), positions(id, name, unit_type), org_units(id, name)",
       )
       .eq("app_key", appKey)
       .order("created_at"),
     supabase.rpc("app_access_holders", { p_app: appKey }),
+    supabase.rpc("app_guest_holders", { p_app: appKey }),
   ]);
   const pending = await supabase.rpc("app_access_pending", { p_app: appKey });
   if (pending.error) fail("app pending", pending.error);
@@ -466,11 +468,13 @@ export async function getAppAccess(appKey: string) {
   if (!app.data) return null;
   if (rules.error) fail("app rules", rules.error);
   if (holders.error) fail("app holders", holders.error);
+  if (guests.error) fail("app guests", guests.error);
 
   type RuleRow = {
     id: string;
     app_role_key: string;
-    subject_type: "member" | "role" | "position" | "org_unit";
+    subject_type: "member" | "role" | "position" | "org_unit" | "email_domain";
+    email_domain: string | null;
     include_child_units: boolean;
     is_enabled: boolean;
     note: string | null;
@@ -493,6 +497,8 @@ export async function getAppAccess(appKey: string) {
         return r.org_units
           ? { type: "org_unit", id: r.org_units.id, label: r.org_units.name, includeChildUnits: r.include_child_units }
           : null;
+      case "email_domain":
+        return r.email_domain ? { type: "email_domain", id: r.email_domain, label: r.email_domain } : null;
     }
   };
 
@@ -531,6 +537,15 @@ export async function getAppAccess(appKey: string) {
     roles: [...app.data.app_roles].sort((x, y) => x.sort_order - y.sort_order),
     rules: ruleRows,
     holders: holderRows,
+    // ITERA guests who match an enabled email-domain rule (D-19), blocked ones included.
+    guests: (guests.data ?? []).map((g) => ({
+      id: g.guest_id,
+      fullName: g.full_name,
+      email: g.email,
+      isBlocked: g.is_blocked,
+      lastSignInAt: g.last_sign_in_at,
+      appRoleKeys: g.app_role_keys,
+    })),
     // Match a rule but still on a temporary password: no access until their first login (D-16).
     pending: (pending.data ?? []).reduce<
       { memberId: string; fullName: string; email: string; appRoleKeys: string[]; neverSignedIn: boolean }[]

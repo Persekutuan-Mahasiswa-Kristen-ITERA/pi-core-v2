@@ -7,7 +7,9 @@ import { safeRedirectPath } from "@/lib/safe-redirect";
 import { LanguageSwitch } from "@/components/common/language-switch";
 import { googleConfigured } from "@/lib/google-oauth";
 import { isGoogleLoginError } from "@/lib/google-sign-in";
-import { ssoAppName } from "@/lib/google-handoff";
+import { handoffAppName, ssoRequest } from "@/lib/google-handoff";
+import { appAcceptsGuests } from "@/lib/guests";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { InfoIcon } from "@/components/icons";
 import { GoogleButton } from "./google-button";
 import { LoginForm } from "./login-form";
@@ -26,8 +28,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const state = await getSessionState();
   if (state.status === "member" && reason !== "inactive") redirect(next);
   const { d } = await getI18n();
-  // Another PMK app sent the visitor here to sign in (D-17).
-  const ssoApp = ssoAppName(next);
+  // Another PMK app sent the visitor here to sign in (D-17), maybe one open to ITERA guests (D-19).
+  const sso = ssoRequest(next);
+  const ssoApp = sso ? handoffAppName(sso.app) : null;
+  const guestsWelcome = sso && googleConfigured() ? await appAcceptsGuests(createAdminClient(), sso.app) : false;
 
   return (
     <div className="flex min-h-dvh flex-col bg-pmk-cream lg:flex-row">
@@ -62,7 +66,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           {ssoApp ? (
             <p className="mb-5 flex items-start gap-2.5 rounded-2xl border border-pmk-tint-border bg-pmk-tint px-4 py-3 text-sm text-pmk-body">
               <InfoIcon className="mt-px size-5 shrink-0 text-pmk-muted" aria-hidden />
-              <span>{d.login.ssoContinue(ssoApp)}</span>
+              <span>
+                {d.login.ssoContinue(ssoApp)}
+                {guestsWelcome ? <span className="mt-1 block">{d.login.ssoGuests}</span> : null}
+              </span>
             </p>
           ) : null}
           <LoginForm next={next} inactive={reason === "inactive"} googleError={googleError} />
@@ -71,7 +78,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
               <div className="my-5 flex items-center gap-3 text-[13px] text-pmk-muted before:h-px before:flex-1 before:bg-pmk-tint-border after:h-px after:flex-1 after:bg-pmk-tint-border">
                 {d.login.or}
               </div>
-              <GoogleButton next={next} />
+              <GoogleButton next={next} guestsWelcome={guestsWelcome} />
             </>
           ) : null}
           <p className="mt-8 text-center text-[13px] text-pmk-muted">{d.login.footer}</p>

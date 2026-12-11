@@ -306,10 +306,44 @@ goes through the login page first, then on to the app as usual.
 - Only PI-CORE's own session. A session an app made from an SSO token is the app's, with the app's own lifetime
   (the presenter: one day; others: as they are).
 
+### D-19 Apps open to everyone with an ITERA email (2026-12-10, owner)
+
+An app can be opened to everyone at ITERA, members or not. Owner's example: the presenter for anyone with an
+`…@if.itera.ac.id` or `…@ar.itera.ac.id` address. Which role such people get is decided per app later; the
+mechanism only carries it. Migration `20261210200000_app_guests.sql`.
+
+- **Email-domain rule** (D-16 gains a fifth subject): a super admin adds "app role X → email domain
+  `itera.ac.id`" on the app's Integrations page. A domain covers itself and every subdomain (`if.`, `ar.`,
+  `student.`, …). Only `itera.ac.id` and its subdomains are accepted (database check + form). One matching rule,
+  `private.email_in_domain()`, mirrored in `src/lib/email-domain.ts`; `bukanitera.ac.id` does not match.
+- **Members** with a matching `members.email` get the role like any rule (deactivated members and members on a
+  temporary password still get nothing).
+- **Guests**: someone who is not a member can only come in with **Google** (no password exists for them). When
+  another app asked (D-14, or D-17 through the login page) and the Google-verified email has no members row, the
+  callback checks the app's enabled email-domain rules. Match → PI-CORE creates (first time) an Auth user without a
+  password and a row in `public.app_guests`, mints the one-time token and sends it to the app as usual
+  (`src/lib/guests.ts`). No match → "not registered", as before. A member row without a login also stays
+  "not registered" (no guest is made for a known member).
+- **Guests never use PI-CORE.** No PI-CORE session is made for them, and every PI-CORE policy and page needs an
+  active members row, so a guest session in PI-CORE is "no-member". Audit before this change (all repos sharing the
+  Supabase project: PI-CORE, pmk-form, NEXUS, ARK, PI-LYNK, website, presenter): every data path checks a member row,
+  an app role or the app's own admin list; nothing grants on "signed in" alone. **Any new app or policy must keep
+  that rule** (never authorise on `auth.uid()`/`authenticated` alone, never on `user_metadata`).
+- **Apps**: `my_app_roles('<app>')` now returns guests' roles too. `public.my_app_identity()` tells the app who
+  signed in: `kind` member (`id` = members.id) or guest (`id` = app_guests.id), name and email. An app that read
+  `members` for the name must use it instead (a guest has no members row).
+- **Blocking**: super admins block or unblock a guest on the Integrations page (`app_guests.is_blocked`, audited).
+  A blocked guest gets no roles, no identity and `error=inactive` at sign-in; their login is also banned (as a
+  deactivated member) so app sessions cannot refresh.
+- **Guest becomes a member**: when an admin creates a member with a guest's email, the guest's login is reused
+  (temporary password set, ban lifted) and the guest row removed (`src/lib/members/provisioning.ts`).
+- The PI-CORE login page, when an app open to guests is waiting, says that anyone with an ITERA email can continue
+  with Google.
+
 ## Audit log
 
 `audit_log` gets one row per INSERT/UPDATE/DELETE on members, org_units, roles, positions, position_roles, periods,
-assignments and org_settings, written by a trigger with `auth.uid()` as actor (null for service-role/system writes) and the old/new
+assignments, org_settings, app_access_rules and app_guests (created, blocked/unblocked, removed), written by a trigger with `auth.uid()` as actor (null for service-role/system writes) and the old/new
 row as JSON. Only admins can read it; nobody can write it through the API. There is no UI for it yet (query it in
 the Supabase dashboard).
 
@@ -319,4 +353,4 @@ the Supabase dashboard).
 - Logo is a bundled asset (`public/brand/pmk-logo.png`); Settings edits only the organization name.
 - Password change via the admin API does not revoke the member's other sessions.
 - The member picker in the assignment form lists every active member in one native select; past a few hundred members it needs search-as-you-type.
-- Reports, Events, notifications: not built (out of scope). Integrations: D-16 (app access). Google sign-in: D-13 (existing accounts only), D-14 (other apps). Single sign-on for other apps: D-17 (no single logout).
+- Reports, Events, notifications: not built (out of scope). Integrations: D-16 (app access). Google sign-in: D-13 (existing accounts only), D-14 (other apps). Single sign-on for other apps: D-17 (no single logout). ITERA guests for apps: D-19 (Google only).

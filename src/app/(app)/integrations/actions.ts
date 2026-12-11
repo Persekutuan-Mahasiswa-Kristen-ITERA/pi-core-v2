@@ -4,10 +4,12 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 import { AuthorizationError, requireSuperAdminAction } from "@/lib/auth";
 import { describeDbError } from "@/lib/db-errors";
+import { DEACTIVATED_BAN } from "@/lib/members/provisioning";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { accessRuleSchema, idSchema, parseForm } from "@/lib/validation";
 
 const RULE_UNIQUE = { app_access_rules_no_duplicates: "This rule already exists." };
-const FIELDS = ["appRoleKey", "subjectType", "subjectId", "includeChildUnits", "note"] as const;
+const FIELDS = ["appRoleKey", "subjectType", "subjectId", "emailDomain", "includeChildUnits", "note"] as const;
 const appKeySchema = z.string().regex(/^[a-z][a-z0-9_]{1,30}$/, "Invalid app.");
 
 function denied(error: unknown): ActionResult<never> {
@@ -28,7 +30,7 @@ export async function createAccessRule(
     const parsed = parseForm(accessRuleSchema, formData, FIELDS);
     if (!parsed.success)
       return { ok: false, message: "Check the highlighted fields.", fieldErrors: parsed.fieldErrors };
-    const { appRoleKey, subjectType, subjectId, includeChildUnits, note } = parsed.data;
+    const { appRoleKey, subjectType, subjectId, emailDomain, includeChildUnits, note } = parsed.data;
     const { data, error } = await supabase
       .from("app_access_rules")
       .insert({
@@ -39,6 +41,7 @@ export async function createAccessRule(
         role_id: subjectType === "role" ? subjectId : null,
         position_id: subjectType === "position" ? subjectId : null,
         org_unit_id: subjectType === "org_unit" ? subjectId : null,
+        email_domain: subjectType === "email_domain" ? emailDomain : null,
         include_child_units: subjectType === "org_unit" ? includeChildUnits : false,
         note,
       })
@@ -76,6 +79,32 @@ export async function deleteAccessRule(id: string): Promise<ActionResult> {
     if (error) return { ok: false, message: describeDbError(error) };
     if (!data.length) return { ok: false, message: "Access rule not found." };
     return { ok: true, message: "Access rule deleted." };
+  } catch (error) {
+    return denied(error);
+  }
+}
+
+/**
+ * Block or unblock an ITERA guest (D-19). Super admins only; RLS enforces the same. A blocked guest also gets
+ * the same long ban as a deactivated member, so their sessions in apps cannot be refreshed.
+ */
+export async function setGuestBlocked(id: string, blocked: boolean): Promise<ActionResult> {
+  try {
+    const { supabase } = await requireSuperAdminAction();
+    const guestId = idSchema.parse(id);
+    const { data, error } = await supabase
+      .from("app_guests")
+      .update({ is_blocked: z.boolean().parse(blocked) })
+      .eq("id", guestId)
+      .select("user_id");
+    if (error) return { ok: false, message: describeDbError(error) };
+    if (!data.length) return { ok: false, message: "Guest not found." };
+    const { error: banError } = await createAdminClient().auth.admin.updateUserById(data[0].user_id, {
+      ban_duration: blocked ? DEACTIVATED_BAN : "none",
+    });
+    // The guest row decides access (my_app_roles); the ban only stops session refreshes, so it is not fatal.
+    if (banError) console.error("Guest block: could not update the login ban", banError.message);
+    return { ok: true, message: blocked ? "Guest blocked." : "Guest unblocked." };
   } catch (error) {
     return denied(error);
   }

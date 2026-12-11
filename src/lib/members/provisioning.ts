@@ -28,6 +28,9 @@ export type ProvisionResult =
  *    SMTP, so no confirmation mail can be sent — see docs/AUTH.md).
  * 2. Insert the member profile linked by user_id, with must_change_password = true.
  * 3. If step 2 fails, delete the auth user so no orphan login exists.
+ *
+ * An ITERA guest (D-19) with this email becomes the member: their existing login is reused (temporary
+ * password set, ban lifted) and the guest row is removed once the member row exists.
  */
 export async function provisionMember(actor: Client, admin: Client, input: MemberInput): Promise<ProvisionResult> {
   const { data: existing, error: lookupError } = await actor
@@ -39,12 +42,26 @@ export async function provisionMember(actor: Client, admin: Client, input: Membe
   if (existing) return { ok: false, message: MEMBER_UNIQUE.members_email_key, field: "email" };
 
   const temporaryPassword = generateTemporaryPassword();
-  const { data: created, error: authError } = await admin.auth.admin.createUser({
-    email: input.email,
-    password: temporaryPassword,
-    email_confirm: true,
-    user_metadata: { full_name: input.fullName },
-  });
+  const { data: guest, error: guestError } = await admin
+    .from("app_guests")
+    .select("id, user_id")
+    .eq("email", input.email)
+    .maybeSingle();
+  if (guestError) return { ok: false, message: describeDbError(guestError) };
+
+  const { data: created, error: authError } = guest
+    ? await admin.auth.admin.updateUserById(guest.user_id, {
+        password: temporaryPassword,
+        user_metadata: { full_name: input.fullName },
+        app_metadata: { pi_core_guest: null },
+        ban_duration: "none",
+      })
+    : await admin.auth.admin.createUser({
+        email: input.email,
+        password: temporaryPassword,
+        email_confirm: true,
+        user_metadata: { full_name: input.fullName },
+      });
   if (authError || !created.user) {
     if (authError?.code === "email_exists") {
       return {
@@ -73,13 +90,15 @@ export async function provisionMember(actor: Client, admin: Client, input: Membe
     .single();
 
   if (insertError || !member) {
-    await admin.auth.admin.deleteUser(created.user.id);
+    // A guest keeps their login (and stays a guest); a new login is removed again.
+    if (!guest) await admin.auth.admin.deleteUser(created.user.id);
     const message = insertError ? describeDbError(insertError, MEMBER_UNIQUE) : "Could not save the member.";
     const field =
       message === MEMBER_UNIQUE.members_nim_key ? "nim" : message === MEMBER_UNIQUE.members_nip_key ? "nip" : undefined;
     return { ok: false, message, field };
   }
 
+  if (guest) await admin.from("app_guests").delete().eq("id", guest.id);
   return { ok: true, memberId: member.id, email: input.email, temporaryPassword };
 }
 
