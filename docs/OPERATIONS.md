@@ -5,6 +5,15 @@
 PI-CORE v2 uses the Supabase project that v1 used (`jegddvztnjfvtbbyyutb`, region ap-southeast-1), at the owner's
 request. No other PMK app references this project (checked 2026-11-01: PI-ARK, PI-LYNK, website, pmk-form, pemira).
 
+### 2026-12-11 — Owner access to the hosted project
+
+Martin (owner) now has access to this Supabase project. Agents on his machine can check the hosted database through
+the Supabase MCP server, which Martin authorised with OAuth in **read-only** mode: list migrations, read-only SQL.
+Use it to confirm that a migration reached production instead of waiting for Yoel. First use: confirmed that
+`20261210200000_app_guests` (D-19, PR #18) is applied. Changes to the hosted database (migrations, data fixes) are not
+made through it: they still go through a reviewed PR and are applied by Yoel, or by Martin when he approves it
+explicitly.
+
 ### 2026-11-16 — Google sign-in (D-13), owner applies on the hosted project
 
 Code: login button, `/auth/google` + `/auth/google/callback`, temporary-password rotation. No database change, and
