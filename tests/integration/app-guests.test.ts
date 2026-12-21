@@ -17,7 +17,7 @@ import {
  * to guests (Auth users without a members row, listed in app_guests). Guests see nothing else.
  */
 const APP = "presenter";
-const ROLE = "operator";
+const ROLE = "pengguna"; // the presenter role meant for everyone at ITERA (D-16)
 const note = `itest ${RUN}`;
 
 let superAdmin: TestUser;

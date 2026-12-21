@@ -256,6 +256,12 @@ Other PMK apps do not keep their own admin lists; PI-CORE decides who gets which
 - Fifth app (migration `20261210100000_app_presenter.sql`): **PMK ITERA Presenter** (`presenter`), role
   `operator` (worship orders, songs, media and the projector). No initial rule: the owner gives it on the
   Integrations page. The presenter has no other sign-in once its single sign-on is live.
+- Presenter roles (migration `20261221100000_app_presenter_pengguna.sql`, owner decision 2026-12-21, presenter plan
+  K9): `operator` = the **PMK ITERA team** (pengurus, given by the usual position/unit/member rules; the presenter
+  puts them in its shared PMK ITERA team), `pengguna` = **anyone at ITERA** with an `itera.ac.id` email, members or
+  guests, given through the email-domain rule of D-19 (`pengguna → itera.ac.id`); they get a personal space and may
+  create and join teams, but not the PMK ITERA team. Someone with both roles counts as an operator. No initial rule:
+  a super admin adds the `pengguna` rule on the Integrations page once the presenter accepts the role.
 - The app enforces the meaning of its roles (ARK: `admin` includes everything `pengurus` may do).
 - ARK, PI-LYNK and the website are in the Google handoff list (D-14):
   `https://{ark,s,www}.pmkitera.web.id/auth/google/finish`.
