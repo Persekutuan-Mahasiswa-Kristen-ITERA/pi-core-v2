@@ -85,6 +85,11 @@ describe("baseline rules", () => {
     expect(data!.map((r) => r.key)).toEqual(["admin", "pengurus"]);
   });
 
+  it("registers the presenter with an operator and a pengguna role", async () => {
+    const { data } = await serviceClient().from("app_roles").select("key").eq("app_key", "presenter").order("key");
+    expect(data!.map((r) => r.key)).toEqual(["operator", "pengguna"]);
+  });
+
   it("gives pengurus to a division of Pelayanan Khusus, nothing to Departemen Internal or the unassigned", async () => {
     expect(await roles(musik)).toEqual(["pengurus"]);
     expect(await roles(eo)).toEqual([]);
